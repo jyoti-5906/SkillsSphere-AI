@@ -477,4 +477,64 @@ describe("Job Service", () => {
       );
     });
   });
+  describe("withdrawApplication", () => {
+    const mockJobId = new mongoose.Types.ObjectId();
+    const mockApplicantId = "applicant123";
+
+    it("should withdraw a pending application successfully", async () => {
+      const mockApplication = {
+        status: "pending",
+        statusHistory: [],
+        save: mock.fn(async function () { return this; }),
+      };
+      mock.method(JobApplication, "findOne", async () => mockApplication);
+
+      const result = await jobService.withdrawApplication(mockJobId, mockApplicantId);
+
+      assert.equal(result.status, "withdrawn");
+      assert.equal(mockApplication.save.mock.calls.length, 1);
+    });
+
+    it("should throw AppError(404) if application not found", async () => {
+      mock.method(JobApplication, "findOne", async () => null);
+
+      await assert.rejects(
+        () => jobService.withdrawApplication(mockJobId, mockApplicantId),
+        (err) => {
+          assert.ok(err instanceof AppError);
+          assert.equal(err.statusCode, 404);
+          return true;
+        }
+      );
+    });
+
+    it("should throw AppError(400) if already withdrawn", async () => {
+      mock.method(JobApplication, "findOne", async () => ({ status: "withdrawn" }));
+
+      await assert.rejects(
+        () => jobService.withdrawApplication(mockJobId, mockApplicantId),
+        (err) => {
+          assert.ok(err instanceof AppError);
+          assert.equal(err.statusCode, 400);
+          return true;
+        }
+      );
+    });
+
+    for (const terminalStatus of ["shortlisted", "rejected", "hired", "archived"]) {
+      it(`should throw AppError(400) when status is ${terminalStatus}`, async () => {
+        mock.method(JobApplication, "findOne", async () => ({ status: terminalStatus }));
+
+        await assert.rejects(
+          () => jobService.withdrawApplication(mockJobId, mockApplicantId),
+          (err) => {
+            assert.ok(err instanceof AppError);
+            assert.equal(err.statusCode, 400);
+            assert.equal(err.message, `Cannot withdraw a ${terminalStatus} application`);
+            return true;
+          }
+        );
+      });
+    }
+  });
 });

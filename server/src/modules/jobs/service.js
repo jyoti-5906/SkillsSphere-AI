@@ -1482,7 +1482,7 @@ export const withdrawApplication = async (jobId, applicantId) => {
     throw new AppError("Application is already withdrawn", 400);
   }
 
-  if (["shortlisted", "rejected"].includes(application.status)) {
+  if (["shortlisted", "rejected", "hired", "archived"].includes(application.status)) {
     throw new AppError(
       `Cannot withdraw a ${application.status} application`,
       400
